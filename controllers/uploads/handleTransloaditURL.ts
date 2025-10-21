@@ -1,17 +1,12 @@
 import { Request, Response } from "express";
 import Video from "../../models/Video";
 import { uploadToBackblaze } from "../../utils/backblazeUpload";
-
+import { transcribeVideo } from "../../utils/deepgramTranscribe";
 export const handleTransloaditURL = async (req: Request, res: Response) => {
   try {
     const transloaditData = JSON.parse(req.body.transloadit);
-
-    console.log("📥 Transloadit webhook:", transloaditData.assembly_id);
-
-    // Ekstraktuj Transloadit video URL
     const videoResult = transloaditData.results?.video?.[0];
 
-    // Prvo sačuvaj sa Transloadit URL (brzo dostupno korisniku)
     const video = await Video.findOneAndUpdate(
       { assemblyId: transloaditData.assembly_id },
       {
@@ -26,21 +21,22 @@ export const handleTransloaditURL = async (req: Request, res: Response) => {
       { upsert: true, new: true }
     );
 
-    // Odmah vrati response (ne čekaj Backblaze upload)
     res.status(200).json({
       success: true,
       videoId: video._id,
     });
 
-    // Asinkrono upload-uj na Backblaze u pozadini
     if (videoResult?.ssl_url) {
       uploadVideoToBackblaze(
         video._id.toString(),
         videoResult.ssl_url,
         videoResult.name
-      ).catch((err) =>
-        console.error("❌ Background Backblaze upload failed:", err)
-      );
+      ).catch((err) => console.error("❌ Backblaze upload failed:", err));
+
+      transcribeVideoWithDeepgram(
+        video._id.toString(),
+        videoResult.ssl_url
+      ).catch((err) => console.error("❌ Deepgram transcription failed:", err));
     }
   } catch (error) {
     console.error("❌ Webhook error:", error);
@@ -48,25 +44,38 @@ export const handleTransloaditURL = async (req: Request, res: Response) => {
   }
 };
 
-// Background funkcija za upload na Backblaze
 async function uploadVideoToBackblaze(
   videoId: string,
   videoUrl: string,
   videoName: string
 ) {
   try {
-    console.log("🔄 Starting Backblaze upload for video:", videoId);
-
-    // Upload video to Backblaze
     const backblazeVideoUrl = await uploadToBackblaze(videoUrl, videoName);
 
-    // Ažuriraj MongoDB sa Backblaze URL
     await Video.findByIdAndUpdate(videoId, {
       videoUrl: backblazeVideoUrl,
     });
 
-    console.log("✅ Video moved to Backblaze:", backblazeVideoUrl);
+    console.log("✅ Video uploaded to Backblaze");
   } catch (error) {
-    console.error("❌ Failed to upload to Backblaze:", error);
+    console.error("❌ Backblaze upload failed:", error);
+  }
+}
+
+async function transcribeVideoWithDeepgram(videoId: string, videoUrl: string) {
+  try {
+    const transcriptionResult = await transcribeVideo(videoUrl);
+
+    await Video.findByIdAndUpdate(videoId, {
+      transcript: transcriptionResult.transcript,
+      transcriptData: {
+        words: transcriptionResult.words,
+        utterances: transcriptionResult.utterances,
+      },
+    });
+
+    console.log("✅ Transcript saved to database");
+  } catch (error) {
+    console.error("❌ Transcription failed:", error);
   }
 }

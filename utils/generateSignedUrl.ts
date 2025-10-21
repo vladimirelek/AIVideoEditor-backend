@@ -33,8 +33,6 @@ export const generateSignedUrl = async (
   }
 };
 
-// Extract the key from a Backblaze URL
-// URL format: https://f001.backblazeb2.com/file/BucketName/path/to/file.mp4
 export const extractKeyFromUrl = (url: string): string => {
   const match = url.match(/\/file\/[^\/]+\/(.+)$/);
   return match ? match[1] : "";

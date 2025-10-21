@@ -1,10 +1,12 @@
 import { createClient } from "@deepgram/sdk";
 
-const deepgram = createClient(process.env.DEEPGRAM_KEY || "");
-
 export const transcribeVideo = async (videoUrl: string) => {
   try {
-    console.log("🎤 Starting Deepgram transcription for:", videoUrl);
+    if (!process.env.DEEPGRAM_KEY) {
+      throw new Error("DEEPGRAM_KEY is not set in environment variables");
+    }
+
+    const deepgram = createClient(process.env.DEEPGRAM_KEY);
 
     const { result, error } = await deepgram.listen.prerecorded.transcribeUrl(
       {
@@ -14,34 +16,34 @@ export const transcribeVideo = async (videoUrl: string) => {
         model: "nova-2",
         smart_format: true,
         punctuate: true,
-        paragraphs: true,
         utterances: true,
-        diarize: true,
       }
     );
 
     if (error) {
-      console.error("❌ Deepgram transcription error:", error);
+      console.error("❌ Deepgram API error:", error);
       throw error;
     }
 
-    console.log("✅ Deepgram transcription completed");
+    if (!result) {
+      throw new Error("No result received from Deepgram");
+    }
 
-    // Extract the transcript
     const transcript =
       result?.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
-    const paragraphs =
-      result?.results?.channels?.[0]?.alternatives?.[0]?.paragraphs;
+    const words = result?.results?.channels?.[0]?.alternatives?.[0]?.words;
     const utterances = result?.results?.utterances;
+
+    console.log("✅ Deepgram transcription completed");
 
     return {
       transcript,
-      paragraphs,
+      words,
       utterances,
       fullResult: result,
     };
-  } catch (error) {
-    console.error("❌ Failed to transcribe video:", error);
+  } catch (error: any) {
+    console.error("❌ Deepgram transcription failed:", error?.message);
     throw error;
   }
 };

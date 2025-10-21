@@ -4,6 +4,7 @@ import {
   generateSignedUrl,
   extractKeyFromUrl,
 } from "../../utils/generateSignedUrl";
+import { deepgramToVtt } from "../../utils/deepgramToVtt";
 export const getAllVideos = async (req: Request, res: Response) => {
   try {
     const videos = await Video.find();
@@ -35,17 +36,21 @@ export const getVideoById = async (req: Request, res: Response) => {
 
     let signedUrl = null;
 
-    // Generate signed URL if video has a Backblaze URL and is completed
     if (video.videoUrl && video.status === "completed") {
       try {
         const fileKey = extractKeyFromUrl(video.videoUrl);
-        signedUrl = await generateSignedUrl(fileKey, 7200); // 2 hours expiry
+        signedUrl = await generateSignedUrl(fileKey, 7200);
       } catch (error) {
         console.error(
           `Failed to generate signed URL for video ${video._id}:`,
           error
         );
       }
+    }
+
+    let vtt = null;
+    if (video.transcriptData?.utterances) {
+      vtt = deepgramToVtt(video.transcriptData.utterances);
     }
 
     res.status(200).json({
@@ -59,6 +64,8 @@ export const getVideoById = async (req: Request, res: Response) => {
         fileSize: video.fileSize,
         createdAt: video.createdAt,
         updatedAt: video.updatedAt,
+        transcript: video.transcript,
+        vtt: vtt,
       },
     });
   } catch (error) {
