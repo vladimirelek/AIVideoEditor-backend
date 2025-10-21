@@ -16,6 +16,14 @@ const videoSchema = new mongoose.Schema(
       enum: ["processing", "completed", "failed"],
       default: "processing",
     },
+    transcript: {
+      type: String,
+      default: null,
+    },
+    transcriptData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,
