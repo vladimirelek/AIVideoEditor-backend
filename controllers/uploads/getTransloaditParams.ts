@@ -12,7 +12,6 @@ export const getTransloaditParams = async (req: Request, res: Response) => {
   if (!authSecret) {
     return res.status(500).json({ error: "TRANSLOADIT_SECRET not configured" });
   }
-
   const params = {
     auth: {
       key: authKey,
