@@ -4,7 +4,7 @@ import {
   generateSignedUrl,
   extractKeyFromUrl,
 } from "../../utils/generateSignedUrl";
-import { deepgramToVtt } from "../../utils/deepgramToVtt";
+
 export const getAllVideos = async (req: Request, res: Response) => {
   try {
     const videos = await Video.find();
@@ -29,7 +29,7 @@ export const getAllVideos = async (req: Request, res: Response) => {
 };
 export const getVideoById = async (req: Request, res: Response) => {
   try {
-    const video = await Video.findById(req.params.id);
+    const video = await Video.findById(req.params.id).populate("theme");
     if (!video) {
       return res.status(404).json({ message: "Video not found" });
     }
@@ -48,10 +48,7 @@ export const getVideoById = async (req: Request, res: Response) => {
       }
     }
 
-    let vtt = null;
-    if (video.transcriptData?.utterances) {
-      vtt = deepgramToVtt(video.transcriptData.utterances);
-    }
+    const transcriptData = video.transcriptData?.utterances;
 
     res.status(200).json({
       success: true,
@@ -65,7 +62,8 @@ export const getVideoById = async (req: Request, res: Response) => {
         createdAt: video.createdAt,
         updatedAt: video.updatedAt,
         transcript: video.transcript,
-        vtt: vtt,
+        transcriptData: transcriptData,
+        theme: video.theme,
       },
     });
   } catch (error) {

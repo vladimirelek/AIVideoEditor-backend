@@ -24,6 +24,11 @@ const videoSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    theme: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "VideoTheme",
+      default: null,
+    },
   },
   {
     timestamps: true,

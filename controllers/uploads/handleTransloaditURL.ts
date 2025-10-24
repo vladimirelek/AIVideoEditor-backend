@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import Video from "../../models/Video";
 import { uploadToBackblaze } from "../../utils/backblazeUpload";
+import { transcriptionQueue } from "../../queues/transcriptionQueue";
 import { transcribeVideo } from "../../utils/deepgramTranscribe";
 export const handleTransloaditURL = async (req: Request, res: Response) => {
   try {
@@ -9,6 +10,7 @@ export const handleTransloaditURL = async (req: Request, res: Response) => {
 
     const video = await Video.findOneAndUpdate(
       { assemblyId: transloaditData.assembly_id },
+
       {
         assemblyId: transloaditData.assembly_id,
         originalName: transloaditData.uploads?.[0]?.name,
@@ -27,16 +29,38 @@ export const handleTransloaditURL = async (req: Request, res: Response) => {
     });
 
     if (videoResult?.ssl_url) {
+      // Upload to Backblaze (still async)
       uploadVideoToBackblaze(
         video._id.toString(),
         videoResult.ssl_url,
         videoResult.name
       ).catch((err) => console.error("❌ Backblaze upload failed:", err));
 
-      transcribeVideoWithDeepgram(
-        video._id.toString(),
-        videoResult.ssl_url
-      ).catch((err) => console.error("❌ Deepgram transcription failed:", err));
+      // Add transcription job to BullMQ queue (if Redis is running)
+      // Otherwise, run transcription directly
+      try {
+        await transcriptionQueue.add(
+          "transcribe-video",
+          {
+            videoId: video._id.toString(),
+            videoUrl: videoResult.ssl_url,
+          },
+          {
+            jobId: `transcribe-${video._id}`,
+            priority: 1,
+          }
+        );
+        console.log(`📝 Transcription job queued for video ${video._id}`);
+      } catch (queueError) {
+        console.log(
+          "⚠️ Queue not available, running transcription directly..."
+        );
+        // Fallback: run transcription directly
+        transcribeVideoWithDeepgram(
+          video._id.toString(),
+          videoResult.ssl_url
+        ).catch((err) => console.error("❌ Direct transcription failed:", err));
+      }
     }
   } catch (error) {
     console.error("❌ Webhook error:", error);
@@ -62,8 +86,11 @@ async function uploadVideoToBackblaze(
   }
 }
 
+// Fallback function for direct transcription (when queue is not available)
 async function transcribeVideoWithDeepgram(videoId: string, videoUrl: string) {
   try {
+    console.log(`🎬 Starting direct transcription for video ${videoId}`);
+
     const transcriptionResult = await transcribeVideo(videoUrl);
 
     await Video.findByIdAndUpdate(videoId, {
@@ -74,8 +101,11 @@ async function transcribeVideoWithDeepgram(videoId: string, videoUrl: string) {
       },
     });
 
-    console.log("✅ Transcript saved to database");
+    console.log(`✅ Direct transcription completed for video ${videoId}`);
   } catch (error) {
-    console.error("❌ Transcription failed:", error);
+    console.error(
+      `❌ Direct transcription failed for video ${videoId}:`,
+      error
+    );
   }
 }

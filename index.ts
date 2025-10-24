@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import uploadRoute from "./routes/uploads/uploadRoutes";
 import videoRoute from "./routes/videos/videoRoutes";
+import themeRoute from "./routes/themes/themeRoutes";
 
 const app = express();
 
@@ -16,5 +17,6 @@ app.use(
 
 app.use("/api/uploads", uploadRoute);
 app.use("/api/videos", videoRoute);
+app.use("/api/themes", themeRoute);
 
 export default app;
