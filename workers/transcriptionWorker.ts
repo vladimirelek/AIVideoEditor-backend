@@ -5,10 +5,8 @@ import { transcribeVideo } from "../utils/deepgramTranscribe";
 import Video from "../models/Video";
 import { connection } from "../queues/transcriptionQueue";
 
-// Load environment variables
 dotenv.config();
 
-// Connect to MongoDB
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URL!);
@@ -19,7 +17,6 @@ const connectDB = async () => {
   }
 };
 
-// Initialize database connection
 connectDB();
 
 export const transcriptionWorker = new Worker(
@@ -49,11 +46,10 @@ export const transcriptionWorker = new Worker(
   },
   {
     connection,
-    concurrency: 2, // Process up to 2 transcriptions concurrently
+    concurrency: 2,
   }
 );
 
-// Worker event handlers
 transcriptionWorker.on("completed", (job) => {
   console.log(`✅ Transcription job ${job.id} completed`);
 });

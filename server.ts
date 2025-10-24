@@ -1,8 +1,8 @@
 import dotenv from "dotenv";
-dotenv.config(); // Load environment variables FIRST, before any other imports
-
 import app from "./index";
 import mongoose from "mongoose";
+
+dotenv.config();
 mongoose
   .connect(process.env.MONGODB_URL as string)
   .then(() => {

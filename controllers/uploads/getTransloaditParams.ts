@@ -6,8 +6,7 @@ export const getTransloaditParams = async (req: Request, res: Response) => {
   const authKey = process.env.TRANSLOADIT_KEY;
   const authSecret = process.env.TRANSLOADIT_SECRET;
   const notifyUrl =
-    process.env.NOTIFY_URL ||
-    `${process.env.API_URL}/api/uploads/handleTransloaditURL`;
+    process.env.NOTIFY_URL || `${process.env.API_URL}/api/uploads/webhook`;
 
   if (!authSecret) {
     return res.status(500).json({ error: "TRANSLOADIT_SECRET not configured" });

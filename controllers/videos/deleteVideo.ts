@@ -21,7 +21,6 @@ export const deleteVideo = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Video not found" });
     }
 
-    // Delete from Backblaze if videoUrl exists
     if (video.videoUrl) {
       try {
         const fileKey = extractKeyFromUrl(video.videoUrl);
@@ -38,7 +37,6 @@ export const deleteVideo = async (req: Request, res: Response) => {
       }
     }
 
-    // Delete from database
     await Video.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
