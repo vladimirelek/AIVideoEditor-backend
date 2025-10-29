@@ -1,5 +1,6 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import axios from "axios";
+import fs from "fs";
 
 const getS3Client = () => {
   return new S3Client({
@@ -43,6 +44,37 @@ export const uploadToBackblaze = async (
     return backblazeUrl;
   } catch (error) {
     console.error("❌ Backblaze upload error:", error);
+    throw error;
+  }
+};
+
+export const uploadLocalFileToBackblaze = async (
+  localFilePath: string,
+  fileName: string,
+  folder: string = "onetake-videos"
+): Promise<string> => {
+  try {
+    const fileBuffer = fs.readFileSync(localFilePath);
+    const contentType = "video/mp4"; // Assuming MP4 for cut videos
+
+    const key = `${folder}/${Date.now()}_${fileName}`;
+
+    const s3Client = getS3Client();
+    await s3Client.send(
+      new PutObjectCommand({
+        Bucket: process.env.BUCKET_NAME || "",
+        Key: key,
+        Body: fileBuffer,
+        ContentType: contentType,
+      })
+    );
+
+    const bucketName = process.env.BUCKET_NAME || "";
+    const backblazeUrl = `https://f001.backblazeb2.com/file/${bucketName}/${key}`;
+
+    return backblazeUrl;
+  } catch (error) {
+    console.error("❌ Backblaze local file upload error:", error);
     throw error;
   }
 };

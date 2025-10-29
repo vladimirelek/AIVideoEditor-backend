@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
 import { Request, Response } from "express";
+//Get Transloadit params for the frontend to upload videos to Transloadit
 
 export const getTransloaditParams = async (req: Request, res: Response) => {
   const authKey = process.env.TRANSLOADIT_KEY;

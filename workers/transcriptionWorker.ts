@@ -1,10 +1,14 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { Worker } from "bullmq";
-import { transcribeVideo } from "../utils/deepgramTranscribe";
-import Video from "../models/Video";
 import { connection } from "../queues/transcriptionQueue";
-
+import {
+  transcribe,
+  cleanTranscriptWithGemini,
+  applyDeletionLCS,
+  cutAndUploadToBackblaze,
+  updateVideoRecord,
+} from "./transcriptionHelpers";
 dotenv.config();
 
 const connectDB = async () => {
@@ -24,23 +28,34 @@ export const transcriptionWorker = new Worker(
   async (job) => {
     const { videoId, videoUrl } = job.data;
 
-    console.log(`🎬 Starting transcription for video ${videoId}`);
-
     try {
-      const transcriptionResult = await transcribeVideo(videoUrl);
+      const { transcript, words, utterances } = await transcribe(videoUrl);
 
-      await Video.findByIdAndUpdate(videoId, {
-        transcript: transcriptionResult.transcript,
+      const cleanedWords = await cleanTranscriptWithGemini(transcript);
+
+      const updatedUtterances =
+        utterances && cleanedWords.length
+          ? applyDeletionLCS(utterances, cleanedWords)
+          : utterances || [];
+
+      const cutVideoUrl = await cutAndUploadToBackblaze(
+        videoId,
+        videoUrl,
+        updatedUtterances
+      );
+
+      await updateVideoRecord(videoId, {
+        transcript,
         transcriptData: {
-          words: transcriptionResult.words,
-          utterances: transcriptionResult.utterances,
+          words,
+          utterances: updatedUtterances,
         },
+        ...(cutVideoUrl ? { cutVideoUrl } : {}),
       });
 
-      console.log(`✅ Transcription completed for video ${videoId}`);
-      return { success: true, videoId };
+      return { success: true, videoId, cutVideoUrl: cutVideoUrl ?? null };
     } catch (error) {
-      console.error(`❌ Transcription failed for video ${videoId}:`, error);
+      console.error("Transcription failed:", error);
       throw error;
     }
   },
@@ -50,16 +65,12 @@ export const transcriptionWorker = new Worker(
   }
 );
 
-transcriptionWorker.on("completed", (job) => {
-  console.log(`✅ Transcription job ${job.id} completed`);
-});
-
 transcriptionWorker.on("failed", (job, err) => {
-  console.error(`❌ Transcription job ${job?.id} failed:`, err.message);
+  console.error("Transcription job failed:", err.message);
 });
 
 transcriptionWorker.on("error", (err) => {
-  console.error("❌ Transcription worker error:", err);
+  console.error("Transcription worker error:", err);
 });
 
 export default transcriptionWorker;

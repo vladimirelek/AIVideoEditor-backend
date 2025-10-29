@@ -1,6 +1,5 @@
 import { Request, Response } from "express";
 import Video from "../../models/Video";
-import { uploadVideoToBackblaze } from "../../utils/uploadVideoToBackblaze";
 import { transcriptionQueue } from "../../queues/transcriptionQueue";
 
 export const handleTransloaditWebhook = async (req: Request, res: Response) => {
@@ -29,12 +28,6 @@ export const handleTransloaditWebhook = async (req: Request, res: Response) => {
     });
 
     if (videoResult?.ssl_url) {
-      uploadVideoToBackblaze(
-        video._id.toString(),
-        videoResult.ssl_url,
-        videoResult.name
-      ).catch((err) => console.error("❌ Backblaze upload failed:", err));
-
       await transcriptionQueue.add(
         "transcribe-video",
         {

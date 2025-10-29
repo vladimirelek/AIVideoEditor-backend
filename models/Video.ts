@@ -29,6 +29,7 @@ const videoSchema = new mongoose.Schema(
       ref: "VideoTheme",
       default: null,
     },
+    cutVideoUrl: { type: String, default: null },
   },
   {
     timestamps: true,

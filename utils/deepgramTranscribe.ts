@@ -83,11 +83,12 @@ export const transcribeVideo = async (videoUrl: string) => {
         smart_format: true,
         punctuate: true,
         utterances: true,
-        utterance_end_ms: 1000, // End utterance after 1 second of silence
-        utterance_split: 2, // Split utterances more aggressively
-        diarize: false, // Disable speaker diarization for better segmentation
-        paragraphs: false, // Disable paragraph grouping
-        sentences: true, // Enable sentence detection
+        utterance_end_ms: 1000,
+        utterance_split: 2,
+        diarize: false,
+        paragraphs: false,
+        sentences: true,
+        filler_words: true,
       }
     );
 
